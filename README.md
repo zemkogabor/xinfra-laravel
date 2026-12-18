@@ -8,7 +8,7 @@ Built on [xinfra-php](https://github.com/zemkogabor/xinfra-php).
 - Works with the normal `Log` facade and the exception handler, no code changes needed
 - Logs are buffered and sent in one request at the end of the HTTP request
 - Queue workers and Octane send their buffer after every job and request
-- Adds the request URL, method, client IP, user agent and the logged in user id
+- Adds the request URL, method, client IP, user agent, request id and the logged in user id
 - Sending never breaks your app: the timeout is short and every error is swallowed
 
 ## Requirements
@@ -129,6 +129,8 @@ class TenantTagProcessor implements ProcessorInterface
   Laravel's exception handler already logs exceptions this way.
 - During HTTP requests: URL, method, client IP (`Request::ip()`, so your trusted proxy settings
   apply), user agent, and the id of the logged in user
+- During HTTP requests: the `X-Request-Id` header (e.g. nginx `$request_id`) as the `request_id`
+  tag, so the events can be linked to the access log line of the same request
 
 The user id is sent only if the user was already loaded during the request. The package never
 loads the user itself, because that could query the database while logging a database error.

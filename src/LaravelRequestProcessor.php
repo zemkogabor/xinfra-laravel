@@ -12,10 +12,14 @@ use XInfra\Event;
 use XInfra\EventProcessor;
 
 /**
- * Adds the current HTTP request and the logged in user to the event.
+ * Adds the current HTTP request and the logged in user to the event, and the X-Request-Id
+ * header as the "request_id" tag. Fields and tags that are already set are kept.
  */
 final class LaravelRequestProcessor implements EventProcessor
 {
+    /** Request ids are kept only if they look like an id, not like free text. */
+    private const string REQUEST_ID_PATTERN = '/^[A-Za-z0-9._-]{8,128}$/';
+
     /**
      * @param Closure(): ?Request $requestResolver Returns null outside of HTTP requests (queue, commands)
      * @param list<string> $ignorePaths Request::is() patterns
@@ -46,7 +50,30 @@ final class LaravelRequestProcessor implements EventProcessor
         $event->userAgent ??= $request->userAgent();
         $event->user ??= $this->getUser();
 
+        $requestId = self::getRequestId($request);
+
+        if ($requestId !== null) {
+            $event->tags['request_id'] ??= $requestId;
+        }
+
         return $event;
+    }
+
+    /**
+     * The X-Request-Id header, set e.g. by nginx ($request_id). The same id is in the access log,
+     * so xInfra can link the access log line to the events of the request.
+     */
+    private static function getRequestId(Request $request): ?string
+    {
+        $requestId = $request->headers->get('X-Request-Id');
+
+        if ($requestId === null) {
+            return null;
+        }
+
+        $requestId = trim($requestId);
+
+        return preg_match(self::REQUEST_ID_PATTERN, $requestId) === 1 ? $requestId : null;
     }
 
     /**
